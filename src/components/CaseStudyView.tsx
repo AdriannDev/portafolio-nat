@@ -1,13 +1,10 @@
-import { useEffect, useState } from 'react';
-import { motion } from 'framer-motion';
-import Lenis from 'lenis';
+import { motion, useScroll } from 'framer-motion';
 import {
   ArrowLeft,
   ArrowUpRight,
   Bookmark,
   Film,
   Globe,
-  GraduationCap,
   Heart,
   Images,
   Instagram,
@@ -21,76 +18,34 @@ interface CaseStudyViewProps {
   nextProject: Project;
   onBack: () => void;
   onSelectProject: (project: Project) => void;
+  onCursorLabel: (label: string | null) => void;
 }
 
 export function CaseStudyView({
   project,
   nextProject,
   onBack,
-  onSelectProject
+  onSelectProject,
+  onCursorLabel
 }: CaseStudyViewProps) {
-  const [scrollProgress, setScrollProgress] = useState(0);
-
-  // Smooth inertial vertical scroll with Lenis + reading progress hairline
-  useEffect(() => {
-    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
-
-    const lenis = new Lenis({
-      duration: 1.15,
-      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-      smoothWheel: true
-    });
-
-    let rafId = 0;
-    const raf = (time: number) => {
-      lenis.raf(time);
-      rafId = requestAnimationFrame(raf);
-    };
-    rafId = requestAnimationFrame(raf);
-
-    const handleScroll = () => {
-      const total = document.documentElement.scrollHeight - window.innerHeight;
-      if (total > 0) {
-        setScrollProgress(Math.min(1, Math.max(0, window.scrollY / total)));
-      }
-    };
-
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => {
-      cancelAnimationFrame(rafId);
-      lenis.destroy();
-      window.removeEventListener('scroll', handleScroll);
-    };
-  }, [project.id]);
+  const { scrollYProgress } = useScroll();
 
   return (
-    <motion.article
-      key={project.id}
-      initial={{ opacity: 0, y: 18 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -18 }}
-      transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-      className="relative min-h-dvh w-full bg-[#F5F3EE] pt-24 sm:pt-28 pb-16"
-    >
-      {/* Top reading progress hairline in the campaign accent color */}
-      <div className="fixed top-0 left-0 right-0 z-[60] h-[2.5px] bg-transparent">
-        <div
-          className="h-full transition-[width] duration-75"
-          style={{
-            width: `${scrollProgress * 100}%`,
-            backgroundColor: project.accentColor
-          }}
-        />
-      </div>
+    <article className="relative min-h-dvh w-full bg-[#F5F3EE] pt-24 sm:pt-28 pb-16">
+      <motion.div
+        aria-hidden="true"
+        className="fixed top-0 left-0 right-0 z-[60] h-[2.5px] origin-left"
+        style={{ scaleX: scrollYProgress, backgroundColor: project.accentColor }}
+      />
 
       <div className="mx-auto max-w-[1220px] px-5 sm:px-8 lg:px-12">
         {/* Back button + Breadcrumb */}
         <div className="flex items-center justify-between gap-4">
           <button
             onClick={onBack}
-            className="group inline-flex items-center gap-2 rounded-full border border-[#141414]/15 bg-[#F5F3EE] px-4 py-2 text-xs font-medium text-[#141414] transition-all hover:border-[#141414]/40 hover:bg-[#ECE9E1] cursor-pointer"
+            className="group inline-flex items-center gap-2 rounded-full border border-[#141414]/15 bg-[#F5F3EE] px-4 py-2 text-xs font-medium text-[#141414] transition-colors hover:border-[#141414]/40 hover:bg-[#ECE9E1] cursor-pointer"
           >
-            <ArrowLeft className="h-3.5 w-3.5 transition-transform group-hover:-translate-x-0.5" />
+            <ArrowLeft className="h-3.5 w-3.5 transition-transform motion-safe:pointer-fine:group-hover:-translate-x-0.5" />
             Volver a proyectos
           </button>
 
@@ -107,18 +62,9 @@ export function CaseStudyView({
 
         {/* Editorial Hero Header */}
         <header className="mt-10 sm:mt-14">
-          {project.isAcademic && (
-            <p className="mb-3 inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.18em] text-[#6B6760]">
-              <GraduationCap className="h-3.5 w-3.5 text-[#141414]/80" />
-              <span>{project.academicLabel ?? 'Proyecto Universitario · ISIL'}</span>
-            </p>
-          )}
-
-          <div>
-            <span className="inline-flex items-center gap-2 rounded-full border border-[#141414]/12 px-3.5 py-1 text-xs font-medium text-[#4E4A44]">
-              {project.category}
-            </span>
-          </div>
+          <span className="inline-flex items-center gap-2 rounded-full border border-[#141414]/12 px-3.5 py-1 text-xs font-medium text-[#4E4A44]">
+            {project.category}
+          </span>
 
           <h1 className="mt-5 text-4xl sm:text-6xl lg:text-[72px] font-medium tracking-[-0.035em] leading-[1.02] text-[#141414]">
             {project.title}
@@ -137,7 +83,7 @@ export function CaseStudyView({
                   href={link.url}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-2 rounded-full border border-[#141414]/15 bg-[#ECE9E1]/65 px-4 py-2 text-xs font-medium text-[#141414] transition-all hover:border-[#141414]/40 hover:bg-[#141414] hover:text-[#F5F3EE]"
+                  className="inline-flex items-center gap-2 rounded-full border border-[#141414]/15 bg-[#ECE9E1]/65 px-4 py-2 text-xs font-medium text-[#141414] transition-colors hover:border-[#141414]/40 hover:bg-[#141414] hover:text-[#F5F3EE]"
                 >
                   {link.platform === 'instagram' ? (
                     <Instagram className="h-3.5 w-3.5" />
@@ -155,10 +101,7 @@ export function CaseStudyView({
         </header>
 
         {/* Hero Full-Bleed Frame */}
-        <motion.div
-          initial={{ opacity: 0, scale: 0.985 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
+        <div
           className="mt-10 overflow-hidden rounded-[24px] sm:rounded-[30px] border border-[#141414]/10 bg-[#ECE9E1] shadow-[0_24px_70px_-28px_rgba(20,20,20,0.18)]"
         >
           <img
@@ -166,7 +109,7 @@ export function CaseStudyView({
             alt={project.title}
             className="w-full aspect-[16/9] object-cover"
           />
-        </motion.div>
+        </div>
 
         {/* Ficha Técnica (4-column advertising metadata) */}
         <section className="mt-10 grid grid-cols-2 lg:grid-cols-4 gap-6 border-y border-[#141414]/12 py-7">
@@ -292,6 +235,7 @@ export function CaseStudyView({
           <div className="overflow-hidden rounded-[24px] sm:rounded-[28px] border border-[#141414]/10 bg-[#ECE9E1]">
             <img
               src={project.secondaryImage}
+              loading="lazy"
               alt={project.galleryCaption}
               className="w-full aspect-[16/9] object-cover"
             />
@@ -343,7 +287,7 @@ export function CaseStudyView({
                       poster={reel.poster}
                       controls
                       playsInline
-                      preload="metadata"
+                      preload="none"
                       className="aspect-[9/16] w-full object-cover"
                     />
                   </div>
@@ -380,7 +324,7 @@ export function CaseStudyView({
               {project.socialShowcase.map((post) => (
                 <div
                   key={post.title}
-                  className="flex flex-col justify-between rounded-[24px] border border-[#141414]/12 bg-[#ECE9E1]/55 p-6 transition-transform duration-300 hover:-translate-y-1"
+                  className="flex flex-col justify-between rounded-[24px] border border-[#141414]/12 bg-[#ECE9E1]/55 p-6"
                 >
                   <div>
                     {/* Platform top bar */}
@@ -503,7 +447,7 @@ export function CaseStudyView({
                       src={item.src}
                       alt={item.title}
                       loading="lazy"
-                      className="w-full aspect-[16/9] object-cover transition-transform duration-700 group-hover:scale-[1.03]"
+                      className="w-full aspect-[16/9] object-cover transition-transform duration-200 motion-safe:pointer-fine:group-hover:scale-[1.03]"
                     />
                   </div>
                   <figcaption className="p-4 sm:p-5">
@@ -552,29 +496,25 @@ export function CaseStudyView({
 
           <button
             onClick={() => {
+              onCursorLabel(null);
               onSelectProject(nextProject);
             }}
-            data-cursor-label="Siguiente caso ↗"
-            className="group mt-5 flex w-full flex-col sm:flex-row items-start sm:items-center justify-between gap-6 rounded-[26px] border border-[#141414]/12 bg-[#ECE9E1]/50 p-5 sm:p-7 text-left transition-all duration-300 hover:border-[#141414]/30 hover:bg-[#ECE9E1] cursor-pointer"
+            onMouseEnter={() => onCursorLabel('Siguiente caso ↗')}
+            onMouseLeave={() => onCursorLabel(null)}
+            className="group mt-5 flex w-full flex-col sm:flex-row items-start sm:items-center justify-between gap-6 rounded-[26px] border border-[#141414]/12 bg-[#ECE9E1]/50 p-5 sm:p-7 text-left transition-colors hover:border-[#141414]/30 hover:bg-[#ECE9E1] cursor-pointer"
           >
             <div className="flex items-center gap-5 sm:gap-7">
               <div className="h-20 w-28 sm:h-24 sm:w-36 shrink-0 overflow-hidden rounded-2xl border border-[#141414]/10">
                 <img
                   src={nextProject.heroImage}
+                  loading="lazy"
                   alt={nextProject.title}
-                  className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                  className="h-full w-full object-cover transition-transform duration-200 motion-safe:pointer-fine:group-hover:scale-105"
                 />
               </div>
               <div>
-                <span className="inline-flex flex-wrap items-center gap-1.5 font-mono text-xs text-[#6B6760]">
-                  <span>
-                    {nextProject.index} · {nextProject.category}
-                  </span>
-                  {nextProject.isAcademic && (
-                    <span className="inline-flex items-center gap-1 text-[10px] uppercase tracking-[0.12em] text-[#4E4A44]">
-                      · <GraduationCap className="h-3 w-3" /> Universitario
-                    </span>
-                  )}
+                <span className="font-mono text-xs text-[#6B6760]">
+                  {nextProject.index} · {nextProject.category}
                 </span>
                 <h3 className="mt-1 text-2xl sm:text-4xl font-medium tracking-[-0.025em] text-[#141414]">
                   {nextProject.title}
@@ -585,12 +525,12 @@ export function CaseStudyView({
               </div>
             </div>
 
-            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#141414] text-[#F5F3EE] transition-transform duration-300 group-hover:translate-x-1 group-hover:-translate-y-1">
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#141414] text-[#F5F3EE] transition-transform duration-200 motion-safe:pointer-fine:group-hover:translate-x-1 motion-safe:pointer-fine:group-hover:-translate-y-1">
               <ArrowUpRight className="h-5 w-5" />
             </span>
           </button>
         </section>
       </div>
-    </motion.article>
+    </article>
   );
 }

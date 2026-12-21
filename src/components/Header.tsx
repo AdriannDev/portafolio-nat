@@ -2,6 +2,8 @@ import { motion } from 'framer-motion';
 import { LayoutGrid, Rows3 } from 'lucide-react';
 import { PROFILE } from '../data/portfolio';
 
+const indicatorTransition = { duration: 0.18, ease: [0.23, 1, 0.32, 1] } as const;
+
 export type ActiveRoute = 'work' | 'project' | 'about';
 export type WorkViewMode = 'gallery' | 'index';
 
@@ -23,32 +25,37 @@ export function Header({
   onChangeWorkMode
 }: HeaderProps) {
   return (
-    <header className="no-print fixed top-0 left-0 right-0 z-50 px-5 sm:px-8 lg:px-12 py-4 sm:py-5">
-      <div className="mx-auto flex items-center justify-between gap-4">
+    <header className="no-print fixed top-0 left-0 right-0 z-50 bg-canvas px-5 sm:px-8 lg:px-12 py-4 sm:py-5">
+      <div className="mx-auto flex items-center justify-between gap-2">
         {/* Brand Identity */}
         <button
           onClick={onNavigateWork}
-          className="group flex flex-col leading-tight text-left focus:outline-none cursor-pointer"
+          className="group flex items-center gap-2 text-left cursor-pointer"
           aria-label="Ir al inicio del portafolio"
         >
-          <span className="text-[14px] sm:text-[15px] font-medium tracking-[-0.02em] text-[#141414] transition-opacity group-hover:opacity-75">
-            {PROFILE.fullName}
+          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-wine font-mono text-[11px] font-medium tracking-tight text-white transition-transform duration-150 motion-safe:pointer-fine:group-hover:scale-105">
+            {PROFILE.monogram}
           </span>
-          <span className="text-[10px] sm:text-[11px] font-normal tracking-[0.01em] text-[#6B6760]">
-            Publicista &amp; Medios Digitales
-          </span>
+          <div className="hidden min-[360px]:flex flex-col leading-tight">
+            <span className="text-[13px] sm:text-sm font-medium tracking-[-0.015em] text-[#141414]">
+              {PROFILE.fullName}
+            </span>
+            <span className="hidden sm:inline-flex items-center gap-1.5 text-[11px] text-[#6B6760]">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />
+              Publicidad &amp; Medios Digitales
+            </span>
+          </div>
         </button>
 
         {/* Center Mode Switch (Only on Home Work View) */}
         {activeRoute === 'work' && (
           <div
             className="hidden md:flex items-center rounded-full border border-[#141414]/10 bg-[#F5F3EE]/80 p-1 backdrop-blur-md shadow-[0_2px_12px_rgba(20,20,20,0.03)]"
-            role="tablist"
+            role="group"
             aria-label="Modo de visualización de proyectos"
           >
             <button
-              role="tab"
-              aria-selected={workViewMode === 'gallery'}
+              aria-pressed={workViewMode === 'gallery'}
               onClick={() => onChangeWorkMode('gallery')}
               className={`relative flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                 workViewMode === 'gallery' ? 'text-[#F5F3EE]' : 'text-[#6B6760] hover:text-[#141414]'
@@ -57,7 +64,7 @@ export function Header({
               {workViewMode === 'gallery' && (
                 <motion.span
                   layoutId="work-mode-pill"
-                  transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                  transition={indicatorTransition}
                   className="absolute inset-0 rounded-full bg-[#141414]"
                 />
               )}
@@ -66,8 +73,7 @@ export function Header({
             </button>
 
             <button
-              role="tab"
-              aria-selected={workViewMode === 'index'}
+              aria-pressed={workViewMode === 'index'}
               onClick={() => onChangeWorkMode('index')}
               className={`relative flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                 workViewMode === 'index' ? 'text-[#F5F3EE]' : 'text-[#6B6760] hover:text-[#141414]'
@@ -76,7 +82,7 @@ export function Header({
               {workViewMode === 'index' && (
                 <motion.span
                   layoutId="work-mode-pill"
-                  transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                  transition={indicatorTransition}
                   className="absolute inset-0 rounded-full bg-[#141414]"
                 />
               )}
@@ -87,10 +93,11 @@ export function Header({
         )}
 
         {/* Right Primary Navigation */}
-        <nav className="flex items-center gap-1 sm:gap-2 rounded-full border border-[#141414]/10 bg-[#F5F3EE]/80 px-2 py-1 backdrop-blur-md shadow-[0_2px_12px_rgba(20,20,20,0.03)]">
+        <nav className="flex shrink-0 items-center gap-1 sm:gap-2 rounded-full border border-[#141414]/10 bg-[#F5F3EE]/80 px-2 py-1 backdrop-blur-md shadow-[0_2px_12px_rgba(20,20,20,0.03)]">
           <button
             onClick={onNavigateWork}
-            className={`relative rounded-full px-3.5 py-1.5 text-xs sm:text-[13px] font-medium transition-colors cursor-pointer ${
+            aria-current={activeRoute === 'work' ? 'page' : undefined}
+            className={`relative rounded-full px-2 sm:px-3.5 py-1.5 text-xs sm:text-[13px] font-medium transition-colors cursor-pointer ${
               activeRoute !== 'about'
                 ? 'text-[#141414]'
                 : 'text-[#6B6760] hover:text-[#141414]'
@@ -103,15 +110,16 @@ export function Header({
             {activeRoute !== 'about' && (
               <motion.span
                 layoutId="nav-active-dot"
-                transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-                className="absolute bottom-0.5 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-[#141414]"
+                transition={indicatorTransition}
+                className="absolute bottom-0.5 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-wine"
               />
             )}
           </button>
 
           <button
             onClick={onNavigateAbout}
-            className={`relative rounded-full px-3.5 py-1.5 text-xs sm:text-[13px] font-medium transition-colors cursor-pointer ${
+            aria-current={activeRoute === 'about' ? 'page' : undefined}
+            className={`relative rounded-full px-2 sm:px-3.5 py-1.5 text-xs sm:text-[13px] font-medium transition-colors cursor-pointer ${
               activeRoute === 'about'
                 ? 'text-[#141414]'
                 : 'text-[#6B6760] hover:text-[#141414]'
@@ -121,8 +129,8 @@ export function Header({
             {activeRoute === 'about' && (
               <motion.span
                 layoutId="nav-active-dot"
-                transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-                className="absolute bottom-0.5 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-[#141414]"
+                transition={indicatorTransition}
+                className="absolute bottom-0.5 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-wine"
               />
             )}
           </button>

@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AnimatePresence } from 'framer-motion';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import { MotionConfig } from 'framer-motion';
 import { PROJECTS, type Project } from './data/portfolio';
 import { Header, type ActiveRoute, type WorkViewMode } from './components/Header';
 import { HorizontalGallery } from './components/HorizontalGallery';
@@ -32,10 +32,17 @@ export default function App() {
   const [routeState, setRouteState] = useState<RouteState>(() => parseHash());
   const [workViewMode, setWorkViewMode] = useState<WorkViewMode>('gallery');
   const [activeGalleryIndex, setActiveGalleryIndex] = useState(0);
+  const [cursorLabel, setCursorLabel] = useState<string | null>(null);
+
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+    setCursorLabel(null);
+  }, [routeState.route, routeState.projectSlug, workViewMode]);
 
   // Sync with browser hash navigation (Back / Forward)
   useEffect(() => {
     const onHashChange = () => {
+      setCursorLabel(null);
       setRouteState(parseHash());
     };
     window.addEventListener('hashchange', onHashChange);
@@ -43,16 +50,19 @@ export default function App() {
   }, []);
 
   const navigateWork = useCallback(() => {
+    setCursorLabel(null);
     window.location.hash = '/';
     setRouteState({ route: 'work', projectSlug: null });
   }, []);
 
   const navigateAbout = useCallback(() => {
+    setCursorLabel(null);
     window.location.hash = '/sobre-mi';
     setRouteState({ route: 'about', projectSlug: null });
   }, []);
 
   const navigateProject = useCallback((project: Project) => {
+    setCursorLabel(null);
     const idx = PROJECTS.findIndex((p) => p.id === project.id);
     if (idx !== -1) setActiveGalleryIndex(idx);
     window.location.hash = `/proyecto/${project.slug}`;
@@ -70,14 +80,9 @@ export default function App() {
     return PROJECTS[(currentIdx + 1) % PROJECTS.length];
   }, [activeProject]);
 
-  const cursorResetKey = `${routeState.route}-${routeState.projectSlug ?? ''}-${workViewMode}`;
-
   return (
-    <div className="min-h-dvh bg-[#F5F3EE] text-[#141414]">
-      <CustomCursor
-        resetKey={cursorResetKey}
-        disabled={routeState.route === 'about'}
-      />
+    <MotionConfig reducedMotion="user">
+      <CustomCursor label={cursorLabel} />
 
       <Header
         activeRoute={routeState.route}
@@ -89,42 +94,43 @@ export default function App() {
       />
 
       <main>
-        <AnimatePresence mode="wait">
-          {routeState.route === 'work' && workViewMode === 'gallery' && (
-            <HorizontalGallery
-              key="work-gallery"
-              projects={PROJECTS}
-              activeIndex={activeGalleryIndex}
-              onActiveIndexChange={setActiveGalleryIndex}
-              onSelectProject={navigateProject}
-              onSwitchToIndex={() => setWorkViewMode('index')}
-            />
-          )}
+        {routeState.route === 'work' && workViewMode === 'gallery' && (
+          <HorizontalGallery
+            key="work-gallery"
+            projects={PROJECTS}
+            activeIndex={activeGalleryIndex}
+            onActiveIndexChange={setActiveGalleryIndex}
+            onSelectProject={navigateProject}
+            onSwitchToIndex={() => setWorkViewMode('index')}
+            onCursorLabel={setCursorLabel}
+          />
+        )}
 
-          {routeState.route === 'work' && workViewMode === 'index' && (
-            <IndexView
-              key="work-index"
-              projects={PROJECTS}
-              onSelectProject={navigateProject}
-              onSwitchToGallery={() => setWorkViewMode('gallery')}
-            />
-          )}
+        {routeState.route === 'work' && workViewMode === 'index' && (
+          <IndexView
+            key="work-index"
+            projects={PROJECTS}
+            onSelectProject={navigateProject}
+            onSwitchToGallery={() => setWorkViewMode('gallery')}
+            onCursorLabel={setCursorLabel}
+          />
+        )}
 
-          {routeState.route === 'project' && activeProject && (
-            <CaseStudyView
-              key={`project-${activeProject.id}`}
-              project={activeProject}
-              nextProject={nextProject}
-              onBack={navigateWork}
-              onSelectProject={navigateProject}
-            />
-          )}
+        {routeState.route === 'project' && activeProject && (
+          <CaseStudyView
+            key={`project-${activeProject.id}`}
+            project={activeProject}
+            nextProject={nextProject}
+            onBack={navigateWork}
+            onSelectProject={navigateProject}
+            onCursorLabel={setCursorLabel}
+          />
+        )}
 
-          {routeState.route === 'about' && (
-            <AboutView key="about-page" onNavigateWork={navigateWork} />
-          )}
-        </AnimatePresence>
+        {routeState.route === 'about' && (
+          <AboutView key="about-page" onNavigateWork={navigateWork} />
+        )}
       </main>
-    </div>
+    </MotionConfig>
   );
 }

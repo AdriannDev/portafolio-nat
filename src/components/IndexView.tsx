@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowUpRight, GraduationCap, Rows3 } from 'lucide-react';
+import { ArrowUpRight, Rows3 } from 'lucide-react';
 import { type Project, type ProjectCategory } from '../data/portfolio';
 
 interface IndexViewProps {
   projects: Project[];
   onSelectProject: (project: Project) => void;
   onSwitchToGallery: () => void;
+  onCursorLabel: (label: string | null) => void;
 }
 
 const CATEGORIES: ('Todos' | ProjectCategory)[] = [
@@ -21,7 +22,8 @@ const CATEGORIES: ('Todos' | ProjectCategory)[] = [
 export function IndexView({
   projects,
   onSelectProject,
-  onSwitchToGallery
+  onSwitchToGallery,
+  onCursorLabel
 }: IndexViewProps) {
   const [selectedCategory, setSelectedCategory] = useState<'Todos' | ProjectCategory>('Todos');
 
@@ -31,13 +33,7 @@ export function IndexView({
       : projects.filter((p) => p.category === selectedCategory);
 
   return (
-    <motion.section
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -12 }}
-      transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-      className="min-h-dvh w-full pt-28 pb-20 px-5 sm:px-8 lg:px-12"
-    >
+    <section className="min-h-dvh w-full pt-28 pb-20 px-5 sm:px-8 lg:px-12">
       <div className="mx-auto max-w-[1360px]">
         {/* Header & Filters */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 border-b border-[#141414]/10 pb-8">
@@ -57,11 +53,12 @@ export function IndexView({
               return (
                 <button
                   key={category}
+                  aria-pressed={active}
                   onClick={() => setSelectedCategory(category)}
-                  className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition-all cursor-pointer ${
+                  className={`rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                     active
-                      ? 'bg-[#141414] text-[#F5F3EE]'
-                      : 'border border-[#141414]/15 text-[#4E4A44] hover:border-[#141414]/40 hover:text-[#141414]'
+                      ? 'border-[#141414] bg-[#141414] text-[#F5F3EE]'
+                      : 'border-[#141414]/15 text-[#4E4A44] hover:border-[#141414]/40 hover:text-[#141414]'
                   }`}
                 >
                   {category}
@@ -84,23 +81,20 @@ export function IndexView({
           {filtered.map((project, idx) => (
             <motion.article
               key={project.id}
-              layout
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.45, delay: idx * 0.06, ease: [0.22, 1, 0.36, 1] }}
-              onClick={() => {
-                onSelectProject(project);
-              }}
-              data-cursor-label="Abrir caso ↗"
-              className="group cursor-pointer"
+              layout="position"
+              transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
+              onMouseEnter={() => onCursorLabel('Abrir caso ↗')}
+              onMouseLeave={() => onCursorLabel(null)}
+              className="group relative"
             >
               <div className="relative aspect-[16/10] w-full overflow-hidden rounded-[22px] border border-[#141414]/10 bg-[#ECE9E1]">
                 <img
                   src={project.heroImage}
-                  alt={project.title}
-                  className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.05]"
+                  alt=""
+                  loading={idx < 2 ? 'eager' : 'lazy'}
+                  className="h-full w-full object-cover transition-transform duration-200 motion-safe:pointer-fine:group-hover:scale-[1.035]"
                 />
-                <div className="absolute top-4 left-4 flex flex-wrap items-center gap-2">
+                <div className="absolute top-4 left-4 flex items-center gap-2">
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F5F3EE]/92 px-3 py-1 text-[11px] font-medium text-[#141414] backdrop-blur-md">
                     <span
                       className="h-2 w-2 rounded-full"
@@ -109,23 +103,22 @@ export function IndexView({
                     {project.category}
                   </span>
                 </div>
-                <div className="absolute bottom-4 right-4 flex h-10 w-10 items-center justify-center rounded-full bg-[#F5F3EE] text-[#141414] opacity-0 translate-y-2 transition-all duration-300 group-hover:opacity-100 group-hover:translate-y-0 shadow-md">
+                <div className="absolute bottom-4 right-4 flex h-10 w-10 items-center justify-center rounded-full bg-[#F5F3EE] text-[#141414] opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100 shadow-md">
                   <ArrowUpRight className="h-4 w-4" />
                 </div>
               </div>
 
               <div className="mt-4 flex items-start justify-between gap-4">
                 <div>
-                  {project.isAcademic && (
-                    <p className="mb-1 inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-[#6B6760]">
-                      <GraduationCap className="h-3 w-3 text-[#141414]/70" />
-                      <span>{project.academicLabel ?? 'Proyecto Universitario · ISIL'}</span>
-                    </p>
-                  )}
                   <div className="flex items-baseline gap-2.5">
                     <span className="font-mono text-xs text-[#6B6760]">{project.index}</span>
                     <h2 className="text-2xl font-medium tracking-[-0.02em] text-[#141414] group-hover:opacity-75 transition-opacity">
-                      {project.title}
+                      <button
+                        onClick={() => onSelectProject(project)}
+                        className="cursor-pointer text-left after:absolute after:inset-0 after:rounded-[22px]"
+                      >
+                        {project.title}
+                      </button>
                     </h2>
                   </div>
                   <p className="mt-1 font-serif italic text-lg text-[#4E4A44]">
@@ -142,6 +135,6 @@ export function IndexView({
           ))}
         </div>
       </div>
-    </motion.section>
+    </section>
   );
 }

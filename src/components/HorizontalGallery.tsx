@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowLeft, ArrowRight, ArrowUpRight, GraduationCap, LayoutGrid } from 'lucide-react';
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
+import { motion } from 'framer-motion';
+import { ArrowLeft, ArrowRight, ArrowUpRight, LayoutGrid } from 'lucide-react';
 import { PROFILE, type Project } from '../data/portfolio';
 
 interface HorizontalGalleryProps {
@@ -9,6 +9,7 @@ interface HorizontalGalleryProps {
   onActiveIndexChange: (index: number) => void;
   onSelectProject: (project: Project) => void;
   onSwitchToIndex: () => void;
+  onCursorLabel: (label: string | null) => void;
 }
 
 export function HorizontalGallery({
@@ -16,23 +17,26 @@ export function HorizontalGallery({
   activeIndex,
   onActiveIndexChange,
   onSelectProject,
-  onSwitchToIndex
+  onSwitchToIndex,
+  onCursorLabel
 }: HorizontalGalleryProps) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const wheelAccumulator = useRef(0);
-  const wheelLockUntil = useRef(0);
-  const dragStartX = useRef<number | null>(null);
-  const [dragOffset, setDragOffset] = useState(0);
-  const [isDragging, setIsDragging] = useState(false);
-
+  const selectorRef = useRef<HTMLDivElement>(null);
+  const wheel = useRef({ last: 0, total: 0, switched: 0 });
+  const drag = useRef<{ id: number; x: number; time: number } | null>(null);
+  const dragged = useRef(false);
   const activeProject = projects[activeIndex] ?? projects[0];
+
+  const wrapIndex = useCallback(
+    (index: number) => (index + projects.length) % projects.length,
+    [projects.length]
+  );
 
   const goToIndex = useCallback(
     (next: number) => {
-      const clamped = Math.max(0, Math.min(projects.length - 1, next));
-      onActiveIndexChange(clamped);
+      onActiveIndexChange(wrapIndex(next));
     },
-    [projects.length, onActiveIndexChange]
+    [wrapIndex, onActiveIndexChange]
   );
 
   const goPrev = useCallback(() => {
@@ -43,15 +47,29 @@ export function HorizontalGallery({
     goToIndex(activeIndex + 1);
   }, [activeIndex, goToIndex]);
 
-  // Keyboard navigation (← / → / Enter)
+  // Keep the selected project visible without moving the page vertically.
+  useLayoutEffect(() => {
+    const strip = selectorRef.current;
+    const item = strip?.children[activeIndex] as HTMLElement | undefined;
+    if (!strip || !item) return;
+    const bounds = strip.getBoundingClientRect();
+    const current = item.getBoundingClientRect();
+    if (current.left < bounds.left) strip.scrollLeft += current.left - bounds.left;
+    if (current.right > bounds.right) strip.scrollLeft += current.right - bounds.right;
+  }, [activeIndex]);
+
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'ArrowRight') {
+      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.defaultPrevented) return;
+      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
         e.preventDefault();
-        goNext();
-      } else if (e.key === 'ArrowLeft') {
-        e.preventDefault();
-        goPrev();
+        const next = wrapIndex(activeIndex + (e.key === 'ArrowRight' ? 1 : -1));
+        if (containerRef.current) containerRef.current.dataset.keyboard = 'true';
+        goToIndex(next);
+        const strip = selectorRef.current;
+        if (strip?.contains(document.activeElement)) {
+          (strip.children[next] as HTMLElement | undefined)?.focus({ preventScroll: true });
+        }
       } else if (e.key === 'Enter' && document.activeElement === document.body) {
         onSelectProject(activeProject);
       }
@@ -59,101 +77,98 @@ export function HorizontalGallery({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [goNext, goPrev, onSelectProject, activeProject]);
+  }, [activeIndex, goToIndex, onSelectProject, activeProject, wrapIndex]);
 
-  // Smooth inertial mouse wheel -> horizontal slide navigation
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
 
     const handleWheel = (e: WheelEvent) => {
-      const now = Date.now();
-      const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
-      if (Math.abs(delta) < 4) return;
+      if (e.ctrlKey || e.metaKey || drag.current) return;
+      const horizontal = Math.abs(e.deltaX) > Math.abs(e.deltaY);
+      // Short screens need the vertical wheel to reach the controls.
+      if (!horizontal && el.offsetHeight > window.innerHeight + 1) return;
+      if (horizontal && selectorRef.current?.contains(e.target as Node)) return;
 
+      const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? window.innerWidth : 1;
+      const delta = (horizontal ? e.deltaX : e.deltaY) * unit;
+      if (!delta) return;
       e.preventDefault();
-
-      if (now < wheelLockUntil.current) return;
-
-      wheelAccumulator.current += delta;
-
-      if (Math.abs(wheelAccumulator.current) >= 48) {
-        if (wheelAccumulator.current > 0) {
-          goToIndex(activeIndex + 1);
-        } else {
-          goToIndex(activeIndex - 1);
-        }
-        wheelAccumulator.current = 0;
-        wheelLockUntil.current = now + 460;
-      }
+      const state = wheel.current;
+      const now = performance.now();
+      if (now - state.last > 120 || state.total * delta < 0) state.total = 0;
+      state.last = now;
+      if (Math.abs(delta) < 3 || (state.switched && now - state.switched < 240)) return;
+      state.total += delta;
+      if (Math.abs(state.total) < 40) return;
+      delete el.dataset.keyboard;
+      goToIndex(activeIndex + Math.sign(state.total));
+      state.total = 0;
+      state.switched = now;
     };
 
     el.addEventListener('wheel', handleWheel, { passive: false });
     return () => el.removeEventListener('wheel', handleWheel);
   }, [activeIndex, goToIndex]);
 
-  // Pointer drag / touch swipe mechanics
-  const handlePointerDown = (e: React.PointerEvent) => {
-    if ((e.target as HTMLElement).closest('button')) return;
-    dragStartX.current = e.clientX;
-    setIsDragging(true);
-    setDragOffset(0);
+  const startDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!e.isPrimary || e.button !== 0) return;
+    dragged.current = false;
+    drag.current = { id: e.pointerId, x: e.clientX, time: e.timeStamp };
   };
 
-  const handlePointerMove = (e: React.PointerEvent) => {
-    if (dragStartX.current === null) return;
-    const dx = e.clientX - dragStartX.current;
-    setDragOffset(dx);
-  };
-
-  const handlePointerUp = () => {
-    if (dragStartX.current === null) return;
-    const threshold = 65;
-    if (dragOffset < -threshold) {
-      goNext();
-    } else if (dragOffset > threshold) {
-      goPrev();
+  const moveDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    const start = drag.current;
+    if (!start || start.id !== e.pointerId) return;
+    const dx = e.clientX - start.x;
+    if (!dragged.current) {
+      if (Math.abs(dx) < 7) return;
+      dragged.current = true;
+      e.currentTarget.setPointerCapture(e.pointerId);
+      e.currentTarget.dataset.dragging = 'true';
+      onCursorLabel(null);
     }
-    dragStartX.current = null;
-    setIsDragging(false);
-    setDragOffset(0);
+    e.currentTarget.style.transform = `translateX(${dx * 0.85}px)`;
+  };
+
+  const finishDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    // Touch browsers transfer implicit capture from the pressed image to the track.
+    if (e.type === 'lostpointercapture' && e.target !== e.currentTarget) return;
+    const start = drag.current;
+    if (!start || start.id !== e.pointerId) return;
+    drag.current = null;
+    delete e.currentTarget.dataset.dragging;
+    e.currentTarget.style.transform = '';
+    if (!dragged.current || e.type !== 'pointerup') return;
+    const dx = e.clientX - start.x;
+    const distance = Math.abs(dx);
+    if (distance > 52 || (distance > 18 && distance / (e.timeStamp - start.time) > 0.35)) {
+      goToIndex(activeIndex - Math.sign(dx));
+    }
   };
 
   return (
-    <motion.section
+    <section
       ref={containerRef}
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-      onPointerDown={handlePointerDown}
-      onPointerMove={handlePointerMove}
-      onPointerUp={handlePointerUp}
-      onPointerCancel={handlePointerUp}
-      onPointerLeave={() => {
-        if (isDragging) handlePointerUp();
-      }}
-      className="relative flex min-h-dvh w-full flex-col justify-between overflow-hidden pt-20 pb-6 sm:pt-24 sm:pb-8 select-none editorial-grain"
+      onPointerDownCapture={(e) => { delete e.currentTarget.dataset.keyboard; }}
+      className="gallery relative flex min-h-dvh w-full flex-col justify-between overflow-hidden pt-[88px] pb-4 select-none editorial-grain"
     >
-      {/* Dynamic subtle ambient glow driven by active campaign color */}
-      <motion.div
+      <div
         aria-hidden="true"
-        animate={{
-          background: `radial-gradient(62% 52% at 50% 46%, ${activeProject.accentSoft} 0%, rgba(245, 243, 238, 0) 74%)`
-        }}
-        transition={{ duration: 0.9, ease: 'easeOut' }}
-        className="pointer-events-none absolute inset-0 z-0"
+        key={activeProject.id}
+        style={{ background: `radial-gradient(62% 52% at 50% 46%, ${activeProject.accentSoft}, transparent 74%)` }}
+        className="gallery-glow pointer-events-none absolute inset-0 z-0"
       />
 
       {/* Top Editorial Intro Strip */}
       <div className="relative z-10 mx-auto flex w-full max-w-[1440px] items-end justify-between px-5 sm:px-8 lg:px-12">
-        <div className="max-w-xl">
+        <div className="max-w-3xl">
           <p className="font-mono text-[10px] sm:text-[11px] uppercase tracking-[0.18em] text-[#6B6760]">
             Portafolio Seleccionado · {PROFILE.location}
           </p>
           <h1 className="mt-1.5 text-lg sm:text-xl lg:text-2xl font-normal tracking-[-0.02em] text-[#141414]/85">
             Campañas, branding y contenido con{' '}
-            <span className="font-serif italic text-[1.22em] text-[#141414]">
+            <span className="font-serif italic text-[1.22em] text-wine">
               enfoque cultural
             </span>
           </h1>
@@ -177,167 +192,130 @@ export function HorizontalGallery({
         </div>
       </div>
 
-      {/* Center Aristide-Inspired Horizontal Kinetic Filmstrip */}
-      <div className="relative z-10 my-auto flex w-full flex-col items-center justify-center py-4 sm:py-6">
-        <div className="relative flex w-full items-center justify-center h-[44vh] min-h-[290px] max-h-[520px] sm:h-[52vh] lg:h-[56vh]">
+      {/* Project gallery */}
+      <div className="relative z-10 my-auto flex w-full flex-col items-center justify-center py-4">
+        <div
+          onPointerDown={startDrag}
+          onPointerMove={moveDrag}
+          onPointerUp={finishDrag}
+          onPointerCancel={finishDrag}
+          onLostPointerCapture={finishDrag}
+          onPointerLeave={finishDrag}
+          onClickCapture={(e) => {
+            if (dragged.current && e.detail) e.stopPropagation();
+          }}
+          className="gallery-track relative flex w-full items-center justify-center"
+        >
           {projects.map((project, idx) => {
-            const offset = idx - activeIndex;
+            // Position each preview on the nearest side, including across the last/first boundary.
+            const distance = wrapIndex(idx - activeIndex);
+            const offset = distance > projects.length / 2 ? distance - projects.length : distance;
             const isActive = offset === 0;
             const absOffset = Math.abs(offset);
 
-            // Only render nearby frames for silky performance
             if (absOffset > 2) return null;
 
             return (
-              <motion.article
+              <button
                 key={project.id}
-                initial={false}
-                animate={{
-                  x: `calc(${offset * 76}% + ${dragOffset * 0.45}px)`,
-                  scale: isActive ? 1 : absOffset === 1 ? 0.84 : 0.72,
-                  opacity: isActive ? 1 : absOffset === 1 ? 0.42 : 0.14,
-                  rotateY: isActive ? 0 : offset > 0 ? -4 : 4,
+                type="button"
+                tabIndex={-1}
+                aria-label={isActive ? `Abrir caso de ${project.title}` : `Ver ${project.title}`}
+                aria-current={isActive}
+                style={{
+                  transform: `translateX(${offset * 76}%) scale(${isActive ? 1 : absOffset === 1 ? 0.84 : 0.72})`,
+                  opacity: isActive ? 1 : absOffset === 1 ? 0.38 : 0.1,
                   zIndex: 20 - absOffset
                 }}
-                transition={{
-                  type: 'spring',
-                  stiffness: isDragging ? 420 : 210,
-                  damping: isDragging ? 42 : 28,
-                  mass: 0.9
-                }}
-                onClick={() => {
-                  if (Math.abs(dragOffset) > 12) return;
-                  if (isActive) {
-                    onSelectProject(project);
-                  } else {
-                    goToIndex(idx);
-                  }
-                }}
-                data-cursor-label={isActive ? 'Explorar caso ↗' : `Ver ${project.index}`}
-                className={`group absolute w-[86vw] sm:w-[70vw] md:w-[60vw] lg:w-[54vw] max-w-[820px] aspect-[16/10] rounded-[20px] sm:rounded-[26px] overflow-hidden border transition-shadow duration-500 ${
-                  isActive
-                    ? 'cursor-pointer border-[#141414]/12 shadow-[0_30px_80px_-24px_rgba(20,20,20,0.22)]'
-                    : 'cursor-pointer border-[#141414]/8 shadow-[0_14px_40px_-20px_rgba(20,20,20,0.12)]'
-                }`}
+                onClick={() => isActive ? onSelectProject(project) : goToIndex(idx)}
+                onMouseEnter={() => onCursorLabel(isActive ? 'Explorar caso ↗' : `Ver ${project.index}`)}
+                onMouseLeave={() => onCursorLabel(null)}
+                className="gallery-card group absolute w-[var(--frame-width)] aspect-[16/10] rounded-[20px] sm:rounded-[26px] overflow-hidden border border-[#141414]/12 shadow-[0_26px_68px_-24px_rgba(20,20,20,0.2)] cursor-pointer text-left"
               >
-                {/* Parallax image inside clipped editorial frame */}
-                <motion.img
+                <img
                   src={project.heroImage}
-                  alt={`${project.title} — ${project.subtitle}`}
+                  alt=""
+                  fetchPriority={isActive ? 'high' : 'low'}
                   draggable={false}
-                  animate={{
-                    scale: isActive ? 1.03 : 1.12,
-                    x: offset * -24
-                  }}
-                  transition={{ duration: 0.75, ease: [0.22, 1, 0.36, 1] }}
-                  className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.06]"
+                  className="h-full w-full object-cover"
                 />
 
-                {/* Subtle editorial vignette only at top/bottom edges for clean readability */}
-                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#141414]/45 via-transparent to-[#141414]/10 opacity-85 transition-opacity duration-500 group-hover:opacity-95" />
-
-                {/* Top pill tags inside card */}
-                <div className="absolute top-4 left-4 right-4 sm:top-5 sm:left-5 sm:right-5 flex items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="inline-flex items-center gap-2 rounded-full bg-[#F5F3EE]/90 px-3 py-1 text-[11px] font-medium text-[#141414] backdrop-blur-md">
-                      <span
-                        className="h-2 w-2 rounded-full"
-                        style={{ backgroundColor: project.accentColor }}
-                      />
-                      {project.category}
-                    </span>
-
-                    {project.isAcademic && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-[#141414]/65 px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.08em] text-[#F5F3EE] backdrop-blur-md">
-                        <GraduationCap className="h-3 w-3" />
-                        Universitario
-                      </span>
-                    )}
-                  </div>
-
-                  <span className="shrink-0 rounded-full bg-[#141414]/55 px-2.5 py-1 font-mono text-[10px] text-[#F5F3EE] backdrop-blur-md">
-                    {project.year}
-                  </span>
-                </div>
-
-                {/* Bottom quick cue inside active card */}
                 {isActive && (
-                  <motion.div
-                    initial={{ opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.35, delay: 0.1 }}
-                    className="absolute bottom-4 left-4 right-4 sm:bottom-5 sm:left-6 sm:right-6 flex items-end justify-between gap-4"
-                  >
-                    <p className="max-w-md text-xs sm:text-[13px] leading-relaxed text-[#F5F3EE]/92 line-clamp-2">
-                      {project.shortSummary}
-                    </p>
-                    <span className="hidden sm:inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#F5F3EE] px-4 py-2 text-xs font-medium text-[#141414] shadow-sm transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5">
-                      Ver caso
-                      <ArrowUpRight className="h-3.5 w-3.5" />
-                    </span>
-                  </motion.div>
+                  <>
+                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#141414]/85 via-transparent via-50% to-[#141414]/10" />
+
+                    <div className="absolute top-4 left-4 right-4 sm:top-5 sm:left-5 sm:right-5 flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-2 rounded-full bg-[#F5F3EE]/90 px-3 py-1 text-[11px] font-medium text-[#141414] backdrop-blur-md">
+                        <span
+                          className="h-2 w-2 rounded-full"
+                          style={{ backgroundColor: project.accentColor }}
+                        />
+                        {project.category}
+                      </span>
+
+                      <span className="rounded-full bg-[#141414]/55 px-2.5 py-1 font-mono text-[10px] text-[#F5F3EE] backdrop-blur-md">
+                        {project.year}
+                      </span>
+                    </div>
+
+                    <div
+                      className="gallery-caption absolute bottom-4 left-4 right-4 sm:bottom-5 sm:left-6 sm:right-6 flex items-end justify-between gap-4"
+                    >
+                      <p className="max-w-md text-xs sm:text-[13px] leading-relaxed text-white line-clamp-2">
+                        {project.shortSummary}
+                      </p>
+                      <span className="hidden sm:inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#F5F3EE] px-4 py-2 text-xs font-medium text-[#141414] shadow-sm transition-transform duration-150 motion-safe:pointer-fine:group-hover:translate-x-0.5 motion-safe:pointer-fine:group-hover:-translate-y-0.5">
+                        Ver caso
+                        <ArrowUpRight className="h-3.5 w-3.5" />
+                      </span>
+                    </div>
+                  </>
                 )}
-              </motion.article>
+              </button>
             );
           })}
         </div>
 
         {/* Active Project Kinetic Title + Controls */}
-        <div className="mt-5 sm:mt-7 mx-auto flex w-full max-w-[1440px] flex-col sm:flex-row items-start sm:items-end justify-between gap-4 px-5 sm:px-8 lg:px-12">
-          <div className="min-h-[82px] sm:min-h-[92px]">
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={activeProject.id}
-                initial={{ opacity: 0, y: 14 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -12 }}
-                transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
-              >
-                {activeProject.isAcademic && (
-                  <p className="mb-1.5 inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-[#6B6760]">
-                    <GraduationCap className="h-3.5 w-3.5 text-[#141414]/70" />
-                    <span>{activeProject.academicLabel ?? 'Proyecto Universitario · ISIL'}</span>
-                  </p>
-                )}
-                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                  <span className="font-mono text-xs text-[#6B6760]">
-                    {activeProject.index}
-                  </span>
-                  <h2 className="text-3xl sm:text-4xl lg:text-[44px] font-medium tracking-[-0.03em] leading-[1.05] text-[#141414]">
-                    {activeProject.title}
-                  </h2>
-                </div>
-                <p className="mt-1.5 font-serif italic text-lg sm:text-xl text-[#4E4A44]">
-                  {activeProject.subtitle}
-                </p>
-              </motion.div>
-            </AnimatePresence>
+        <div className="mt-5 mx-auto flex w-full max-w-[1440px] flex-col lg:flex-row items-start lg:items-center justify-between gap-3 px-5 sm:px-8 lg:px-12">
+          <div className="flex min-h-[110px] flex-col justify-center sm:min-h-[92px]" aria-live="polite" aria-atomic="true">
+            <div className="gallery-caption" key={activeProject.id}>
+              <div className="flex items-baseline gap-3">
+                <span className="font-mono text-xs text-[#6B6760]">
+                  {activeProject.index}
+                </span>
+                <h2 className="text-[clamp(1.5rem,7vw,1.875rem)] sm:text-4xl lg:text-[44px] font-medium tracking-[-0.03em] leading-[1.05] text-[#141414]">
+                  {activeProject.title}
+                </h2>
+              </div>
+              <p className="mt-1.5 font-serif italic text-xl leading-snug sm:text-[23px] text-[#4E4A44]">
+                {activeProject.subtitle}
+              </p>
+            </div>
           </div>
 
           {/* Direct Action + Prev/Next Buttons */}
-          <div className="flex w-full sm:w-auto items-center justify-between sm:justify-end gap-3">
+          <div className="flex w-full lg:w-auto shrink-0 items-center justify-between sm:justify-end gap-3">
             <button
               onClick={() => onSelectProject(activeProject)}
-              className="inline-flex items-center gap-2 rounded-full bg-[#141414] px-5 py-2.5 text-xs sm:text-[13px] font-medium text-[#F5F3EE] transition-all duration-300 hover:bg-[#2A2A2A] hover:shadow-md cursor-pointer"
+              className="inline-flex items-center gap-2 rounded-full bg-[#141414] px-5 py-2.5 text-xs sm:text-[13px] font-medium text-[#F5F3EE] transition-colors hover:bg-[#2A2A2A] cursor-pointer"
             >
-              Abrir caso de estudio
+              Abrir proyecto
               <ArrowUpRight className="h-4 w-4" />
             </button>
 
-            <div className="flex items-center gap-1.5">
+            <div className="flex shrink-0 items-center gap-1.5">
               <button
                 onClick={goPrev}
-                disabled={activeIndex === 0}
                 aria-label="Proyecto anterior"
-                className="flex h-10 w-10 items-center justify-center rounded-full border border-[#141414]/15 bg-[#F5F3EE] text-[#141414] transition-all hover:border-[#141414]/40 hover:bg-[#ECE9E1] disabled:opacity-30 disabled:pointer-events-none cursor-pointer"
+                className="flex h-10 w-10 items-center justify-center rounded-full border border-[#141414]/15 bg-[#F5F3EE] text-[#141414] transition-colors hover:border-[#141414]/40 hover:bg-[#ECE9E1] cursor-pointer"
               >
                 <ArrowLeft className="h-4 w-4" />
               </button>
               <button
                 onClick={goNext}
-                disabled={activeIndex === projects.length - 1}
                 aria-label="Siguiente proyecto"
-                className="flex h-10 w-10 items-center justify-center rounded-full border border-[#141414]/15 bg-[#F5F3EE] text-[#141414] transition-all hover:border-[#141414]/40 hover:bg-[#ECE9E1] disabled:opacity-30 disabled:pointer-events-none cursor-pointer"
+                className="flex h-10 w-10 items-center justify-center rounded-full border border-[#141414]/15 bg-[#F5F3EE] text-[#141414] transition-colors hover:border-[#141414]/40 hover:bg-[#ECE9E1] cursor-pointer"
               >
                 <ArrowRight className="h-4 w-4" />
               </button>
@@ -349,12 +327,13 @@ export function HorizontalGallery({
       {/* Bottom Filmstrip Scrubber / Direct Project Selector */}
       <footer className="relative z-10 mx-auto w-full max-w-[1440px] px-5 sm:px-8 lg:px-12">
         <div className="border-t border-[#141414]/10 pt-3.5 sm:pt-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-          <div className="flex w-full sm:w-auto items-center gap-2 sm:gap-5 overflow-x-auto pb-1 sm:pb-0">
+          <div ref={selectorRef} className="flex w-full sm:w-auto items-center gap-2 sm:gap-5 overflow-x-auto pb-1 sm:pb-0">
             {projects.map((project, idx) => {
               const isCurrent = idx === activeIndex;
               return (
                 <button
                   key={project.id}
+                  aria-current={isCurrent}
                   onClick={() => goToIndex(idx)}
                   className={`group relative flex shrink-0 items-center gap-2 py-1 text-left transition-colors cursor-pointer ${
                     isCurrent ? 'text-[#141414]' : 'text-[#6B6760] hover:text-[#141414]'
@@ -365,7 +344,7 @@ export function HorizontalGallery({
                   {isCurrent && (
                     <motion.span
                       layoutId="scrubber-underline"
-                      transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                      transition={{ duration: 0.18, ease: [0.23, 1, 0.32, 1] }}
                       className="absolute bottom-0 left-0 right-0 h-[1.5px]"
                       style={{ backgroundColor: project.accentColor }}
                     />
@@ -375,11 +354,11 @@ export function HorizontalGallery({
             })}
           </div>
 
-          <p className="hidden lg:block font-mono text-[10px] uppercase tracking-[0.14em] text-[#6B6760]">
+          <p className="hidden xl:block shrink-0 font-mono text-[10px] uppercase tracking-[0.14em] text-[#6B6760]">
             Usa scroll, arrastra o flechas ← →
           </p>
         </div>
       </footer>
-    </motion.section>
+    </section>
   );
 }

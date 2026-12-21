@@ -1,5 +1,3 @@
-import type { ToolIconKey } from '../components/ToolLogo';
-
 export type ProjectCategory =
   | 'Social Media'
   | 'Activación BTL'
@@ -67,9 +65,6 @@ export interface Project {
   subtitle: string;
   client: string;
   category: ProjectCategory;
-  /** Marks academic university projects so they display an eyebrow badge */
-  isAcademic: boolean;
-  academicLabel?: string;
   year: string;
   duration: string;
   role: string;
@@ -108,9 +103,14 @@ export interface TimelineItem {
   highlights: string[];
 }
 
+export type ToolIcon = 'adobe-photoshop' | 'adobe-illustrator' | 'canva' | 'wix'
+  | 'capcut' | 'mobile' | 'storyboard' | 'adobe-lightroom'
+  | 'instagram' | 'calendar' | 'meta' | 'tiktok'
+  | 'research' | 'activation' | 'branding' | 'writing';
+
 export interface ToolCategory {
   category: string;
-  tools: { name: string; focus: string; iconKey?: ToolIconKey }[];
+  tools: { name: string; focus: string; icon: ToolIcon }[];
 }
 
 export interface SocialLink {
@@ -127,6 +127,7 @@ export interface ProfileData {
   location: string;
   availability: string;
   email: string;
+  phone: string;
   portraitImage: string;
   heroStatement: string;
   heroItalicWord: string;
@@ -150,18 +151,18 @@ export const PROFILE: ProfileData = {
   firstName: 'Nataly',
   fullName: 'Nataly Marchan',
   monogram: 'N.M',
-  roleTitle: 'Estudiante de Publicidad & Medios Digitales · ISIL',
+  roleTitle: 'Publicidad y Medios Digitales · ISIL',
   location: 'Lima, Perú',
-  availability: 'Disponible para prácticas & proyectos freelance',
-  email: 'nataly.marchan@correo.pe',
-  portraitImage: '/images/about-portrait.jpg',
+  availability: 'Disponible para prácticas y proyectos freelance',
+  email: 'natalymarchancollazos@gmail.com',
+  phone: '+51 980 796 141',
+  portraitImage: '/images/imagen-retrato.png',
   heroStatement: 'Ideas publicitarias, activaciones BTL y contenido digital que conectan marcas con personas',
   heroItalicWord: 'personas',
-  aboutHeadline: 'Convierto insights cotidianos en activaciones memorables, campañas 360° y comunidades digitales.',
+  aboutHeadline: 'Creo campañas y contenido digital a partir de lo que observo en la vida cotidiana.',
   aboutParagraphs: [
-    'Soy Nataly Rosa Marchan Collazos, estudiante de Publicidad y Medios Digitales en ISIL, con certificación modular en Dirección y Gestión Creativa. Me apasiona conectar la investigación de insights con conceptos claros que funcionen tanto en experiencia presencial como en pantallas.',
-    'He gestionado contenido real para marcas de moda femenina como Kushi Illari Boutique —desde la parrilla mensual y grabación de Reels/TikToks hasta storytelling de empaquetado— y he conceptualizado y montado activaciones BTL, propuestas de co-branding y campañas integradas para marcas de consumo masivo.',
-    'Busco sumar en equipos creativos, agencias o marcas que quieran comunicar con cercanía, estrategia bien pensada y una ejecución cuidada en cada detalle.'
+    'Soy Nataly Rosa Marchan Collazos, estudiante de Publicidad y Medios Digitales en ISIL, con certificación en Dirección y Gestión Creativa.',
+    'En Kushi Illari Boutique planifiqué el contenido de Instagram y TikTok, grabé videos en tienda y conté cómo se prepara cada pedido. En ISIL pasé de la idea al montaje de una activación BTL con Sprite Resort.'
   ],
   philosophyQuote:
     'Una buena idea publicitaria no solo se entiende en una presentación: se siente en la experiencia real de quien la vive o la comparte.',
@@ -221,39 +222,39 @@ export const PROFILE: ProfileData = {
   ],
   toolGroups: [
     {
-      category: 'Diseño & Dirección Visual',
+      category: 'Diseño y dirección visual',
       tools: [
-        { name: 'Adobe Photoshop', focus: 'Fotomontajes, piezas clave y retoque', iconKey: 'photoshop' },
-        { name: 'Adobe Illustrator', focus: 'Key visuals, gráficos de campaña y vectores', iconKey: 'illustrator' },
-        { name: 'Canva Pro', focus: 'Presentaciones creativas, decks y parrillas ágiles', iconKey: 'canva' },
-        { name: 'Wix Studio / Editor', focus: 'Maquetación de sitios web y presencia digital', iconKey: 'wix' }
+        { icon: 'adobe-photoshop', name: 'Adobe Photoshop', focus: 'Fotomontajes, piezas clave y retoque' },
+        { icon: 'adobe-illustrator', name: 'Adobe Illustrator', focus: 'Ilustraciones y gráficos de campaña' },
+        { icon: 'canva', name: 'Canva Pro', focus: 'Presentaciones y calendarios de contenido' },
+        { icon: 'wix', name: 'Wix Studio y Wix Editor', focus: 'Maquetación de sitios web y presencia digital' }
       ]
     },
     {
-      category: 'Video, Reels & Contenido',
+      category: 'Video y producción',
       tools: [
-        { name: 'CapCut', focus: 'Edición ágil nativa para TikTok e Instagram Reels', iconKey: 'capcut' },
-        { name: 'Producción Móvil', focus: 'Grabación en tienda, unboxing y cobertura BTL', iconKey: 'mobile-production' },
-        { name: 'Guion & Storyboard', focus: 'Estructuras narrativas para spots y video corto', iconKey: 'storyboard' },
-        { name: 'Lightroom', focus: 'Ajuste de color y estética visual para feeds', iconKey: 'lightroom' }
+        { icon: 'capcut', name: 'CapCut', focus: 'Edición para TikTok e Instagram Reels' },
+        { icon: 'mobile', name: 'Producción móvil', focus: 'Grabación en tienda, unboxing y cobertura BTL' },
+        { icon: 'storyboard', name: 'Guion y storyboard', focus: 'Estructuras narrativas para spots y video corto' },
+        { icon: 'adobe-lightroom', name: 'Lightroom', focus: 'Ajuste de color y estética visual para feeds' }
       ]
     },
     {
-      category: 'Redes Sociales & Gestión',
+      category: 'Gestión de redes sociales',
       tools: [
-        { name: 'Instagram & TikTok', focus: 'Gestión de comunidad, Reels, Stories y Lives', iconKey: 'instagram-tiktok' },
-        { name: 'Calendario Editorial', focus: 'Planificación mensual por horarios y objetivos', iconKey: 'editorial-calendar' },
-        { name: 'Meta Business Suite', focus: 'Programación y seguimiento de publicaciones', iconKey: 'meta' },
-        { name: 'TikTok Creative Center', focus: 'Búsqueda de trends, hooks y formatos nativos', iconKey: 'tiktok' }
+        { icon: 'instagram', name: 'Instagram y TikTok', focus: 'Gestión de comunidad, Reels, Stories y Lives' },
+        { icon: 'calendar', name: 'Calendario editorial', focus: 'Planificación mensual por horarios y objetivos' },
+        { icon: 'meta', name: 'Meta Business Suite', focus: 'Programación y seguimiento de publicaciones' },
+        { icon: 'tiktok', name: 'TikTok Creative Center', focus: 'Análisis de tendencias y formatos' }
       ]
     },
     {
-      category: 'Estrategia Publicitaria',
+      category: 'Estrategia publicitaria',
       tools: [
-        { name: 'Exploración de Insights', focus: 'Investigación de público y propuesta de valor', iconKey: 'insights' },
-        { name: 'Activaciones BTL', focus: 'Diseño de mecánicas, montaje y rebote digital', iconKey: 'btl' },
-        { name: 'Co-Branding & 360°', focus: 'Alianzas de marca, trade marketing y promos', iconKey: 'cobranding' },
-        { name: 'Copywriting', focus: 'Titulares, conceptos paraguas y guiones creativos', iconKey: 'copywriting' }
+        { icon: 'research', name: 'Investigación de públicos', focus: 'Hábitos de consumo y propuesta de valor' },
+        { icon: 'activation', name: 'Activaciones BTL', focus: 'Diseño de dinámicas, montaje y difusión digital' },
+        { icon: 'branding', name: 'Co-branding y campañas 360°', focus: 'Alianzas de marca, trade marketing y promos' },
+        { icon: 'writing', name: 'Copywriting', focus: 'Titulares, conceptos paraguas y guiones creativos' }
       ]
     }
   ],
@@ -285,7 +286,6 @@ export const PROJECTS: Project[] = [
     subtitle: 'Gestión creativa de Instagram y TikTok para moda femenina en Lima',
     client: 'Kushi Illari Boutique (Av. Ignacio Merino 2069, Lince)',
     category: 'Social Media',
-    isAcademic: false,
     year: '2025 — 2026',
     duration: 'Experiencia Laboral · Gestión Continua',
     role: 'Content Creator & Social Media Manager',
@@ -428,8 +428,6 @@ export const PROJECTS: Project[] = [
     subtitle: 'Activación BTL real en campus universitario para aliviar el estrés de exámenes',
     client: 'Sprite · Proyecto Aplicado (Causa Creativa · ISIL)',
     category: 'Activación BTL',
-    isAcademic: true,
-    academicLabel: 'Proyecto Universitario · ISIL',
     year: '2025',
     duration: 'Conceptualización & Ejecución Presencial',
     role: 'Encargada de Montaje & Conceptualización Creativa',
@@ -556,8 +554,6 @@ export const PROJECTS: Project[] = [
     subtitle: 'Propuesta de co-branding por Fiestas Patrias bajo el concepto “De Pecho Sabor Criollo”',
     client: 'Don Belisario × Inca Kola (Agencia Graphs · ISIL)',
     category: 'Branding & Campaña',
-    isAcademic: true,
-    academicLabel: 'Proyecto Universitario · ISIL',
     year: '2025',
     duration: 'Campaña de Fiestas Patrias (15 – 31 de julio)',
     role: 'Estrategia de Co-Branding, BTL & Desarrollo de Piezas',
@@ -684,8 +680,6 @@ export const PROJECTS: Project[] = [
     subtitle: 'Campaña publicitaria 360° “Extra Life: Para momentos que duran más”',
     client: 'Purina Dog Chow · Fundamentos y Casuística Publicitaria (ISIL)',
     category: 'Campaña 360°',
-    isAcademic: true,
-    academicLabel: 'Proyecto Universitario · ISIL',
     year: '2024 — 2025',
     duration: 'Campaña Integral 360° · Parcial Académico',
     role: 'Estrategia Creativa, Storyboard, BTL & Promociones',
@@ -812,8 +806,6 @@ export const PROJECTS: Project[] = [
     subtitle: 'Propuesta de activación BTL en playas “Verano Shield” para protección solar SPF 100',
     client: 'Yanbal — Línea Total Block (Agencia Graphs · ISIL)',
     category: 'Activación BTL',
-    isAcademic: true,
-    academicLabel: 'Proyecto Universitario · ISIL',
     year: '2025',
     duration: 'Campaña de Temporada de Verano · BTL Playas',
     role: 'Conceptualización BTL, Estrategia & Desarrollo Web (Agencia Graphs)',
@@ -940,8 +932,6 @@ export const PROJECTS: Project[] = [
     subtitle: 'Diseño de presencia web y arquitectura de contenidos para servicios tecnológicos',
     client: 'Punto Laptop · Proyecto de Medios Digitales (ISIL)',
     category: 'Web & Digital',
-    isAcademic: true,
-    academicLabel: 'Proyecto Universitario · ISIL',
     year: '2025',
     duration: 'Proyecto de Medios Digitales · Desarrollo en Wix',
     role: 'Arquitectura Web & Contenidos (Secciones Nosotros & Pie de Página)',
@@ -1013,18 +1003,6 @@ export const PROJECTS: Project[] = [
         }
       ]
     },
-    galleryImages: [
-      {
-        src: '/images/projects/puntolaptop-web-servicios.jpg',
-        title: 'Sección Servicios — Sitio Web Punto Laptop',
-        caption: 'Captura de la vista de servicios publicada en Wix presentando el catálogo y la propuesta de valor.'
-      },
-      {
-        src: '/images/projects/puntolaptop-web-contacto.jpg',
-        title: 'Sección Contacto — Conversión Directa',
-        caption: 'Captura de la página de contacto en vivo con dirección, canales de atención y formulario.'
-      }
-    ],
     metrics: [
       {
         value: '7',
@@ -1055,6 +1033,6 @@ export const PROJECTS: Project[] = [
       }
     ],
     galleryCaption:
-      'Captura real de la sección "Nosotros" en el sitio web Punto Laptop publicado en Wix.'
+      'Distribución de módulos y arquitectura del sitio web Punto Laptop desarrollado colaborativamente en Wix.'
   }
 ];

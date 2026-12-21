@@ -1,6 +1,28 @@
 @import "tailwindcss";
 
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Instrument Serif";
+  font-style: italic;
+  font-display: swap;
+  src: url("@fontsource/instrument-serif/files/instrument-serif-latin-400-italic.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  font-weight: 100 800;
+  font-display: swap;
+  src: url("@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2") format("woff2");
+}
+
 @theme {
+  --default-transition-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
   --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-serif: "Instrument Serif", Georgia, serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
@@ -8,6 +30,7 @@
   --color-canvas: #F5F3EE;
   --color-surface: #ECE9E1;
   --color-ink: #141414;
+  --color-wine: #913e5f;
   --color-muted: #6B6760;
   --color-hairline: rgba(20, 20, 20, 0.11);
 }
@@ -18,9 +41,18 @@
     color: var(--color-ink);
     font-family: var(--font-sans);
     scroll-behavior: auto;
+    scroll-padding-top: 5.25rem;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
+
+  :focus-visible {
+    outline: 2px solid var(--color-wine);
+    outline-offset: 4px;
+  }
+
+  h1, h2, h3 { text-wrap: balance; }
+  p { text-wrap: pretty; }
 
   body {
     margin: 0;
@@ -55,7 +87,76 @@
   background-size: 24px 24px;
 }
 
-/* Print styling for downloadable CV */
+@keyframes appear {
+  from { opacity: 0.4; }
+}
+
+@keyframes lift {
+  from { opacity: 0; transform: translateY(6px); }
+}
+
+.gallery-track {
+  touch-action: pan-y pinch-zoom;
+  --frame-width: 86vw;
+  height: calc(var(--frame-width) * 0.625);
+}
+
+@media (min-width: 40rem) {
+  .gallery-track { --frame-width: min(70vw, 540px); }
+}
+
+@media (min-width: 64rem) {
+  .gallery-track {
+    /* Reserve room for the heading, controls and project selector on laptops. */
+    --frame-width: min(54vw, 820px, max(420px, (100svh - 372px) * 1.6));
+  }
+}
+
+.gallery-track[data-dragging] .gallery-card {
+  cursor: grabbing;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  main > section, main > article {
+    animation: appear 180ms var(--default-transition-timing-function);
+  }
+
+  .gallery:not([data-keyboard]) {
+    .gallery-track:not([data-dragging]), .gallery-card {
+      transition: transform 280ms var(--default-transition-timing-function), opacity 200ms ease-out;
+    }
+
+    .gallery-caption {
+      animation: lift 180ms var(--default-transition-timing-function);
+    }
+
+    .gallery-glow {
+      animation: appear 240ms ease-out;
+    }
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .gallery-card img {
+      transition: transform 220ms var(--default-transition-timing-function);
+    }
+
+    .gallery-track:not([data-dragging]) .gallery-card[aria-current="true"]:hover img {
+      transform: scale(1.035);
+    }
+  }
+
+  button.rounded-full:enabled, a[download] {
+    transition-property: color, background-color, border-color, scale;
+    transition-duration: 150ms;
+    transition-timing-function: var(--default-transition-timing-function);
+  }
+
+  button.rounded-full:enabled:active, a[download]:active {
+    scale: 0.97;
+    transition-duration: 90ms;
+  }
+}
+
 @media print {
   .no-print {
     display: none !important;
