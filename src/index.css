@@ -95,8 +95,11 @@
   from { opacity: 0; transform: translateY(6px); }
 }
 
-.gallery-track {
+.gallery-stage, .gallery-track, .gallery-card {
   touch-action: pan-y pinch-zoom;
+}
+
+.gallery-track {
   --frame-width: 86vw;
   height: calc(var(--frame-width) * 0.625);
 }

@@ -21,9 +21,11 @@ export function HorizontalGallery({
   onCursorLabel
 }: HorizontalGalleryProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const trackRef = useRef<HTMLDivElement>(null);
   const selectorRef = useRef<HTMLDivElement>(null);
   const wheel = useRef({ last: 0, total: 0, switched: 0 });
-  const drag = useRef<{ id: number; x: number; time: number } | null>(null);
+  const drag = useRef<{ x: number; y: number; time: number } | null>(null);
   const dragged = useRef(false);
   const activeProject = projects[activeIndex] ?? projects[0];
 
@@ -111,38 +113,64 @@ export function HorizontalGallery({
     return () => el.removeEventListener('wheel', handleWheel);
   }, [activeIndex, goToIndex]);
 
-  const startDrag = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!e.isPrimary || e.button !== 0) return;
+  const startDrag = (point: React.Touch | React.PointerEvent, time: number) => {
     dragged.current = false;
-    drag.current = { id: e.pointerId, x: e.clientX, time: e.timeStamp };
+    drag.current = { x: point.clientX, y: point.clientY, time };
   };
 
-  const moveDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+  const moveDrag = useCallback((point: { clientX: number; clientY: number }) => {
     const start = drag.current;
-    if (!start || start.id !== e.pointerId) return;
-    const dx = e.clientX - start.x;
+    const track = trackRef.current;
+    if (!start || !track) return;
+    const dx = point.clientX - start.x;
+    const dy = point.clientY - start.y;
     if (!dragged.current) {
-      if (Math.abs(dx) < 7) return;
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < 7) return;
+      if (Math.abs(dy) >= Math.abs(dx)) {
+        drag.current = null;
+        return;
+      }
       dragged.current = true;
-      e.currentTarget.setPointerCapture(e.pointerId);
-      e.currentTarget.dataset.dragging = 'true';
+      track.dataset.dragging = 'true';
       onCursorLabel(null);
     }
-    e.currentTarget.style.transform = `translateX(${dx * 0.85}px)`;
+    track.style.transform = `translateX(${dx * 0.85}px)`;
+  }, [onCursorLabel]);
+
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
+
+    // Cancel native momentum only after horizontal intent is clear.
+    const handleTouchMove = (e: TouchEvent) => {
+      if (!drag.current || e.touches.length !== 1) return;
+      moveDrag(e.touches[0]);
+      if (dragged.current && e.cancelable) e.preventDefault();
+    };
+
+    stage.addEventListener('touchmove', handleTouchMove, { passive: false });
+    return () => stage.removeEventListener('touchmove', handleTouchMove);
+  }, [moveDrag]);
+
+  const cancelDrag = () => {
+    drag.current = null;
+    const track = trackRef.current;
+    if (!track) return;
+    delete track.dataset.dragging;
+    track.style.transform = '';
   };
 
-  const finishDrag = (e: React.PointerEvent<HTMLDivElement>) => {
-    // Touch browsers transfer implicit capture from the pressed image to the track.
-    if (e.type === 'lostpointercapture' && e.target !== e.currentTarget) return;
+  const finishDrag = (point: React.Touch | React.PointerEvent, time: number) => {
     const start = drag.current;
-    if (!start || start.id !== e.pointerId) return;
-    drag.current = null;
-    delete e.currentTarget.dataset.dragging;
-    e.currentTarget.style.transform = '';
-    if (!dragged.current || e.type !== 'pointerup') return;
-    const dx = e.clientX - start.x;
+    if (!start) return;
+    cancelDrag();
+    const dx = point.clientX - start.x;
     const distance = Math.abs(dx);
-    if (distance > 52 || (distance > 18 && distance / (e.timeStamp - start.time) > 0.35)) {
+    if (!dragged.current && distance <= Math.abs(point.clientY - start.y)) return;
+    const threshold = Math.min(48, window.innerWidth * 0.09);
+    const flick = distance >= 18 && distance / Math.max(1, time - start.time) > 0.35;
+    if (distance >= threshold || flick) {
+      dragged.current = true;
       goToIndex(activeIndex - Math.sign(dx));
     }
   };
@@ -193,19 +221,45 @@ export function HorizontalGallery({
       </div>
 
       {/* Project gallery */}
-      <div className="relative z-10 my-auto flex w-full flex-col items-center justify-center py-4">
-        <div
-          onPointerDown={startDrag}
-          onPointerMove={moveDrag}
-          onPointerUp={finishDrag}
-          onPointerCancel={finishDrag}
-          onLostPointerCapture={finishDrag}
-          onPointerLeave={finishDrag}
-          onClickCapture={(e) => {
-            if (dragged.current && e.detail) e.stopPropagation();
-          }}
-          className="gallery-track relative flex w-full items-center justify-center"
-        >
+      <div
+        ref={stageRef}
+        className="gallery-stage relative z-10 flex w-full flex-1 flex-col items-center justify-center py-4"
+        onTouchStart={(e) => {
+          if (e.touches.length === 1) startDrag(e.touches[0], e.timeStamp);
+          else cancelDrag();
+        }}
+        onTouchEnd={(e) => {
+          if (e.touches.length === 0) finishDrag(e.changedTouches[0], e.timeStamp);
+        }}
+        onTouchCancel={cancelDrag}
+        onPointerDown={(e) => {
+          // Touch events stay on the initial target even when the card moves under the finger.
+          if (e.pointerType !== 'touch' && e.isPrimary && e.button === 0) startDrag(e, e.timeStamp);
+        }}
+        onPointerMove={(e) => {
+          if (e.pointerType === 'touch' || !e.isPrimary || !drag.current) return;
+          moveDrag(e);
+          if (dragged.current && !e.currentTarget.hasPointerCapture(e.pointerId)) {
+            e.currentTarget.setPointerCapture(e.pointerId);
+          }
+        }}
+        onPointerUp={(e) => {
+          if (e.pointerType !== 'touch' && e.isPrimary) finishDrag(e, e.timeStamp);
+        }}
+        onPointerCancel={(e) => {
+          if (e.pointerType !== 'touch') cancelDrag();
+        }}
+        onPointerLeave={(e) => {
+          if (e.pointerType !== 'touch') cancelDrag();
+        }}
+        onClickCapture={(e) => {
+          if (dragged.current && e.detail) {
+            e.preventDefault();
+            e.stopPropagation();
+          }
+        }}
+      >
+        <div ref={trackRef} className="gallery-track relative flex w-full items-center justify-center">
           {projects.map((project, idx) => {
             // Position each preview on the nearest side, including across the last/first boundary.
             const distance = wrapIndex(idx - activeIndex);
